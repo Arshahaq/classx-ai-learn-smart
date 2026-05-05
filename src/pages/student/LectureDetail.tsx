@@ -37,14 +37,20 @@ export default function LectureDetail() {
         <p className="text-sm text-muted-foreground mt-2">By {lecture.teacher} · {new Date(lecture.uploadedAt).toLocaleString()} · {lecture.duration}</p>
       </div>
 
-      <Card className="glass aspect-video flex items-center justify-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-primary opacity-30" />
-        <div className="relative z-10 text-center">
-          <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center mx-auto shadow-elegant">
-            <Play className="w-8 h-8 text-primary-foreground ml-1" />
-          </div>
-          <p className="mt-4 text-sm text-muted-foreground">Video player (demo)</p>
-        </div>
+      <Card className="glass aspect-video flex items-center justify-center relative overflow-hidden p-0">
+        {videoURL ? (
+          <video src={videoURL} controls className="w-full h-full bg-black" />
+        ) : (
+          <>
+            <div className="absolute inset-0 bg-gradient-primary opacity-30" />
+            <div className="relative z-10 text-center">
+              <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center mx-auto shadow-elegant">
+                <Play className="w-8 h-8 text-primary-foreground ml-1" />
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground">No video file attached</p>
+            </div>
+          </>
+        )}
       </Card>
 
       <div className="flex justify-end">
