@@ -1,15 +1,26 @@
+import { useEffect, useState } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { useData } from "@/context/DataContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Check, Play, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { getVideoURL } from "@/lib/videoStore";
 
 export default function LectureDetail() {
   const { id } = useParams();
   const { lectures, markWatched, history } = useData();
   const { toast } = useToast();
   const lecture = lectures.find((l) => l.id === id);
+  const [videoURL, setVideoURL] = useState<string | null>(null);
+
+  useEffect(() => {
+    let url: string | null = null;
+    if (lecture) {
+      getVideoURL(lecture.id).then((u) => { url = u; setVideoURL(u); });
+    }
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [lecture?.id]);
 
   if (!lecture) return <Navigate to="/student/lectures" replace />;
   const watched = history.some((h) => h.lectureId === lecture.id);
@@ -26,14 +37,20 @@ export default function LectureDetail() {
         <p className="text-sm text-muted-foreground mt-2">By {lecture.teacher} · {new Date(lecture.uploadedAt).toLocaleString()} · {lecture.duration}</p>
       </div>
 
-      <Card className="glass aspect-video flex items-center justify-center relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-primary opacity-30" />
-        <div className="relative z-10 text-center">
-          <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center mx-auto shadow-elegant">
-            <Play className="w-8 h-8 text-primary-foreground ml-1" />
-          </div>
-          <p className="mt-4 text-sm text-muted-foreground">Video player (demo)</p>
-        </div>
+      <Card className="glass aspect-video flex items-center justify-center relative overflow-hidden p-0">
+        {videoURL ? (
+          <video src={videoURL} controls className="w-full h-full bg-black" />
+        ) : (
+          <>
+            <div className="absolute inset-0 bg-gradient-primary opacity-30" />
+            <div className="relative z-10 text-center">
+              <div className="w-20 h-20 rounded-full bg-gradient-primary flex items-center justify-center mx-auto shadow-elegant">
+                <Play className="w-8 h-8 text-primary-foreground ml-1" />
+              </div>
+              <p className="mt-4 text-sm text-muted-foreground">No video file attached</p>
+            </div>
+          </>
+        )}
       </Card>
 
       <div className="flex justify-end">
