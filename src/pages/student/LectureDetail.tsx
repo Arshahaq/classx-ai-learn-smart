@@ -1,15 +1,26 @@
+import { useEffect, useState } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { useData } from "@/context/DataContext";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Check, Play, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { getVideoURL } from "@/lib/videoStore";
 
 export default function LectureDetail() {
   const { id } = useParams();
   const { lectures, markWatched, history } = useData();
   const { toast } = useToast();
   const lecture = lectures.find((l) => l.id === id);
+  const [videoURL, setVideoURL] = useState<string | null>(null);
+
+  useEffect(() => {
+    let url: string | null = null;
+    if (lecture) {
+      getVideoURL(lecture.id).then((u) => { url = u; setVideoURL(u); });
+    }
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [lecture?.id]);
 
   if (!lecture) return <Navigate to="/student/lectures" replace />;
   const watched = history.some((h) => h.lectureId === lecture.id);
