@@ -7,10 +7,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { Sparkles, Upload, Video as VideoIcon, X } from "lucide-react";
+import { Sparkles, Upload, Video as VideoIcon, X, FileText } from "lucide-react";
 import { saveVideo } from "@/lib/videoStore";
+import { extractText } from "@/lib/fileParse";
+import { generateStudyMaterial } from "@/lib/aiClient";
 
 function formatBytes(b: number) {
   if (b < 1024) return `${b} B`;
@@ -37,7 +40,10 @@ export default function UploadLecture() {
   const [previewURL, setPreviewURL] = useState<string | null>(null);
   const [duration, setDuration] = useState<number>(0);
   const [dragOver, setDragOver] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const [transcriptFileName, setTranscriptFileName] = useState<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const transcriptRef = useRef<HTMLInputElement>(null);
   const { addLecture } = useData();
   const { user } = useAuth();
   const nav = useNavigate();
@@ -46,13 +52,12 @@ export default function UploadLecture() {
   const handleFile = (f: File | null | undefined) => {
     if (!f) return;
     if (!f.type.startsWith("video/")) {
-      toast({ title: "Invalid file", description: "Please pick a video file.", variant: "destructive" });
+      toast({ title: "Invalid file", description: "Please pick a video file (mp4, webm, mov).", variant: "destructive" });
       return;
     }
     setFile(f);
     if (previewURL) URL.revokeObjectURL(previewURL);
-    const url = URL.createObjectURL(f);
-    setPreviewURL(url);
+    setPreviewURL(URL.createObjectURL(f));
     if (!title) setTitle(f.name.replace(/\.[^.]+$/, ""));
   };
 
@@ -62,28 +67,51 @@ export default function UploadLecture() {
     if (inputRef.current) inputRef.current.value = "";
   };
 
+  const handleTranscriptFile = async (f: File | null | undefined) => {
+    if (!f) return;
+    try {
+      const text = await extractText(f);
+      setTranscript(text);
+      setTranscriptFileName(f.name);
+      toast({ title: "Transcript loaded", description: `${text.length.toLocaleString()} characters` });
+    } catch (e: any) {
+      toast({ title: "Could not read transcript", description: e.message, variant: "destructive" });
+    }
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const subj = SUBJECTS.find((s) => s.code === subject);
     if (!title || !subj) { toast({ title: "Fill all fields", variant: "destructive" }); return; }
     if (!file) { toast({ title: "Select a video to upload", variant: "destructive" }); return; }
+    if (transcript.trim().length < 30) {
+      toast({ title: "Transcript required", description: "Paste or upload a .txt/.pdf transcript so AI can generate real notes.", variant: "destructive" });
+      return;
+    }
 
     setProcessing(true);
     try {
+      toast({ title: "Generating notes from your transcript…" });
+      const ai = await generateStudyMaterial({
+        content: transcript, title, subject: subj.name, kind: "lecture",
+      });
       const lecture = addLecture({
         title, subjectCode: subj.code, subjectName: subj.name,
         teacher: user?.name || "Teacher",
         uploadedAt: new Date(datetime).toISOString(),
         section, semester, classGroup,
-        duration: duration ? formatDuration(duration) : undefined,
+        duration: duration ? formatDuration(duration) : "—",
+        aiNotes: ai.summary,
+        keyPoints: ai.keyPoints,
+        importantQuestions: ai.importantQuestions,
+        sourceText: transcript,
       });
       await saveVideo(lecture.id, file);
-      // Simulate AI processing
-      await new Promise((r) => setTimeout(r, 1200));
-      toast({ title: "Lecture uploaded ✓", description: "Video saved locally · AI notes generated." });
+      toast({ title: "Lecture uploaded ✓", description: "Video saved · AI notes generated from transcript." });
       nav("/teacher");
     } catch (err: any) {
-      toast({ title: "Upload failed", description: err?.message ?? "Try a smaller file.", variant: "destructive" });
+      toast({ title: "Upload failed", description: err?.message ?? "Try again.", variant: "destructive" });
+    } finally {
       setProcessing(false);
     }
   };
@@ -92,7 +120,7 @@ export default function UploadLecture() {
     <div className="max-w-2xl space-y-6 animate-fade-in">
       <div>
         <h1 className="text-3xl font-bold font-display">Upload Lecture</h1>
-        <p className="text-muted-foreground">Upload from your device · AI auto-generates notes</p>
+        <p className="text-muted-foreground">Upload from your device · AI generates real notes from your transcript</p>
       </div>
       <Card className="glass p-6">
         <form onSubmit={submit} className="space-y-4">
@@ -119,22 +147,14 @@ export default function UploadLecture() {
 
           <div>
             <Label>Video file</Label>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="video/*"
-              hidden
-              onChange={(e) => handleFile(e.target.files?.[0])}
-            />
+            <input ref={inputRef} type="file" accept="video/mp4,video/webm,video/quicktime,video/*" hidden
+              onChange={(e) => handleFile(e.target.files?.[0])} />
             {!file ? (
               <div
                 onClick={() => inputRef.current?.click()}
                 onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
                 onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault(); setDragOver(false);
-                  handleFile(e.dataTransfer.files?.[0]);
-                }}
+                onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files?.[0]); }}
                 className={`mt-1.5 border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition ${dragOver ? "border-primary bg-secondary/40" : "border-border hover:border-primary/60 hover:bg-secondary/20"}`}
               >
                 <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
@@ -154,19 +174,36 @@ export default function UploadLecture() {
                   <Button type="button" variant="ghost" size="icon" onClick={clearFile}><X className="w-4 h-4" /></Button>
                 </div>
                 {previewURL && (
-                  <video
-                    src={previewURL}
-                    controls
-                    className="w-full rounded-lg max-h-64 bg-black"
-                    onLoadedMetadata={(e) => setDuration((e.target as HTMLVideoElement).duration)}
-                  />
+                  <video src={previewURL} controls className="w-full rounded-lg max-h-64 bg-black"
+                    onLoadedMetadata={(e) => setDuration((e.target as HTMLVideoElement).duration)} />
                 )}
               </div>
             )}
           </div>
 
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label>Lecture transcript <span className="text-destructive">*</span></Label>
+              <Button type="button" variant="outline" size="sm" onClick={() => transcriptRef.current?.click()}>
+                <FileText className="w-3.5 h-3.5 mr-1.5" /> Upload .txt / .pdf
+              </Button>
+              <input ref={transcriptRef} type="file" accept=".txt,.pdf,text/plain,application/pdf" hidden
+                onChange={(e) => handleTranscriptFile(e.target.files?.[0])} />
+            </div>
+            <Textarea
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder="Paste the lecture transcript here, or upload a .txt / .pdf. AI will summarize ONLY this content."
+              className="min-h-[140px] font-mono text-xs"
+            />
+            <p className="text-xs text-muted-foreground">
+              {transcriptFileName && <>📎 {transcriptFileName} · </>}
+              {transcript.length.toLocaleString()} characters
+            </p>
+          </div>
+
           <Button type="submit" disabled={processing} className="w-full bg-gradient-primary border-0">
-            {processing ? <><Sparkles className="w-4 h-4 mr-2 animate-pulse" /> AI processing…</> : <><Upload className="w-4 h-4 mr-2" />Upload & Generate Notes</>}
+            {processing ? <><Sparkles className="w-4 h-4 mr-2 animate-pulse" /> AI processing transcript…</> : <><Upload className="w-4 h-4 mr-2" />Upload & Generate Notes</>}
           </Button>
         </form>
       </Card>
