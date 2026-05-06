@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useParams, Link, Navigate } from "react-router-dom";
 import { useData } from "@/context/DataContext";
 import { Card } from "@/components/ui/card";
@@ -7,9 +8,10 @@ import { useToast } from "@/hooks/use-toast";
 
 export default function NoteDetail() {
   const { id } = useParams();
-  const { notes } = useData();
+  const { notes, markNoteViewed } = useData();
   const { toast } = useToast();
   const note = notes.find((n) => n.id === id);
+  useEffect(() => { if (note) markNoteViewed(note); }, [note?.id]);
   if (!note) return <Navigate to="/student/notes" replace />;
 
   return (
