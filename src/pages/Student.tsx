@@ -1,6 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import DashboardLayout from "@/components/layout/DashboardLayout";
-import { LayoutDashboard, BookOpen, Video, FileText, History } from "lucide-react";
+import { LayoutDashboard, BookOpen, Video, FileText, History, Sparkles } from "lucide-react";
 import StudentOverview from "./student/Overview";
 import StudentSubjects from "./student/Subjects";
 import StudentLectures from "./student/Lectures";
@@ -8,12 +8,14 @@ import StudentLectureDetail from "./student/LectureDetail";
 import StudentNotes from "./student/Notes";
 import StudentNoteDetail from "./student/NoteDetail";
 import StudentHistory from "./student/History";
+import ClassxAI from "./student/ClassxAI";
 
 const items = [
   { to: "/student", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/student/subjects", label: "Subjects", icon: BookOpen },
   { to: "/student/lectures", label: "Lectures", icon: Video },
   { to: "/student/notes", label: "Notes", icon: FileText },
+  { to: "/student/ai", label: "CLASSx AI", icon: Sparkles },
   { to: "/student/history", label: "History", icon: History },
 ];
 
