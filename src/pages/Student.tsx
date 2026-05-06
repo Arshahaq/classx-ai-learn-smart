@@ -29,6 +29,7 @@ export default function Student() {
         <Route path="lectures/:id" element={<StudentLectureDetail />} />
         <Route path="notes" element={<StudentNotes />} />
         <Route path="notes/:id" element={<StudentNoteDetail />} />
+        <Route path="ai" element={<ClassxAI />} />
         <Route path="history" element={<StudentHistory />} />
         <Route path="*" element={<Navigate to="/student" replace />} />
       </Routes>
