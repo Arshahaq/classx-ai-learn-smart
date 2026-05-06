@@ -42,6 +42,16 @@ export default function NoteDetail() {
           ))}
         </ul>
       </Card>
+      {note.importantQuestions && note.importantQuestions.length > 0 && (
+        <Card className="glass p-6">
+          <h3 className="font-semibold mb-3">Important Questions</h3>
+          <ol className="space-y-2 text-sm">
+            {note.importantQuestions.map((q, i) => (
+              <li key={i} className="flex gap-2"><span className="text-primary font-mono">{i + 1}.</span><span className="text-muted-foreground">{q}</span></li>
+            ))}
+          </ol>
+        </Card>
+      )}
     </div>
   );
 }
